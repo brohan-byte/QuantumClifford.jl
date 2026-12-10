@@ -48,6 +48,7 @@ is_terminal_op(::VerifyOp) = true
 
 """
     skip_idling_noise(op)
+
 Determine whether an operation should be excluded from circuit
 time-step scheduling during idle-noise insertion.
 
@@ -118,6 +119,9 @@ function insert_idle_noise(circuit::AbstractVector, idle_noise::AbstractNoise)
 end
 
 """
+    noisify(circuit::AbstractVector, noise_model::CircuitNoise)
+    noisify(circuit::AbstractVector, noise::AbstractNoise)
+
 Construct a noisy version of `circuit` by inserting noise
 operations according to the specified noise model.
 
