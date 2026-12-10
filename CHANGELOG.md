@@ -4,15 +4,16 @@
 - reworking the rest of `NoisyCircuits` and moving it out of `Experimental`
 
 # News
-## v0.11.8 - 2026-08-08
-
-- Add the `noisify` API, providing a unified interface for applying gate, measurement, reset, and idle noise to quantum circuits.
-- Add the `CircuitNoise` configuration object, replacing the previous noise dispatch interface.
 
 ## Unreleased
 
 - Raise minimum dependency versions to fix tensor product arity and dependency warnings on Julia 1.12.
 - Correct manual examples for random Pauli operators and subsystem permutation.
+
+## v0.11.8 - 2026-12-10
+
+- Add the `noisify` API, providing a unified interface for applying gate, measurement, reset, and idle noise to quantum circuits.
+- Add the `CircuitNoise` configuration object, replacing the previous noise dispatch interface.
 
 ## v0.11.8 - 2026-09-05
 

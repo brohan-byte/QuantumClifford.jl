@@ -139,4 +139,24 @@
 
         @test filtered == circuit
     end
+
+    @testset "Terminal VerifyOp" begin
+        noise = PauliNoise(0.01, 0.01, 0.01)
+
+        verify = VerifyOp(S"ZI IX", [1, 2])
+
+        circuit = [
+            sHadamard(1),
+            sHadamard(1),
+            sHadamard(2),
+            verify
+        ]
+
+        noisy = noisify(circuit, CircuitNoise(idle_noise=noise))
+
+        @test last(noisy) == verify
+        @test noisy[end-1] isa NoiseOp
+        @test length(noisy) == length(circuit) + 1
+    end
+
 end

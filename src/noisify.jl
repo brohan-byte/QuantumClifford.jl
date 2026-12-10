@@ -36,14 +36,34 @@ CircuitNoise(noise::AbstractNoise) = CircuitNoise(
     reset = noise
 )
 
+
+"""
+    is_terminal_op(op)
+
+Determine whether an operation should remain at the end of the
+circuit, after all final idle noise has been inserted.
+"""
+is_terminal_op(op) = false
+is_terminal_op(::VerifyOp) = true
+
+"""
+    skip_idling_noise(op)
+Determine whether an operation should be excluded from circuit
+time-step scheduling during idle-noise insertion.
+
+Operations returning `true` are appended to the circuit without
+advancing the time-step counters of their affected qubits.
+"""
 skip_idling_noise(op) = false
 skip_idling_noise(op::VerifyOp) = true
 skip_idling_noise(op::ClassicalXOR) = true
 skip_idling_noise(op::AbstractNoiseOp) = true
 skip_idling_noise(op::NoisyGate) = false # since a gate is still applied idle noise needs it to be false to track the timestep occupied by it
+
 function append_idle_noise!(output, q::Int, idle_noise::AbstractNoise)
     push!(output, NoiseOp(idle_noise, [q]))
 end
+
 insert_idle_noise(circuit::AbstractVector, ::Nothing) = circuit
 
 function insert_idle_noise(circuit::AbstractVector, idle_noise::AbstractNoise)
@@ -75,7 +95,14 @@ function insert_idle_noise(circuit::AbstractVector, idle_noise::AbstractNoise)
         push!(output, op)
     end
 
+    terminal_op = if !isempty(output) && is_terminal_op(last(output))
+        pop!(output)
+    else
+        nothing
+    end
+
     final_step = maximum(filled_up_to)
+
     for q in 1:nqubits
         gap = final_step - filled_up_to[q]
         for _ in 1:gap
@@ -83,25 +110,40 @@ function insert_idle_noise(circuit::AbstractVector, idle_noise::AbstractNoise)
         end
     end
 
+    if !isnothing(terminal_op)
+        push!(output, terminal_op)
+    end
+
     output
 end
 
-"""Construct a noisy version of `circuit` by inserting noise operations according to the specified noise model."""
+"""
+Construct a noisy version of `circuit` by inserting noise
+operations according to the specified noise model.
+
+Support for custom operation types can be added by extending
+`noisify` with appropriate dispatch methods.
+"""
 function noisify(circuit::AbstractVector, noise_model::CircuitNoise)
+    isempty(circuit) && return copy(circuit)
     idle_noisy_circuit = insert_idle_noise(circuit, noise_model.idle_noise)
     return reduce(vcat, noisify.(idle_noisy_circuit, (noise_model,)))
 end
 
-noisify(circuit::AbstractVector, noise::AbstractNoise) = reduce(vcat, noisify.(circuit, (noise,)))
+function noisify(circuit::AbstractVector, noise::AbstractNoise)
+    isempty(circuit) && return copy(circuit)
+
+    return reduce(vcat, noisify.(circuit, (noise,)))
+end
 
 noisify(op, ::Nothing) = [op]
-noisify(op, ::AbstractNoise) = [op]
+
+noisify(op, ::AbstractNoise) = [op] # might be unnecessary
 
 noisify(op::AbstractSingleQubitOperator, noise::AbstractNoise) = [NoiseOp(noise, affectedqubits(op)), op]
 noisify(op::AbstractTwoQubitOperator, noise::AbstractNoise) = [NoiseOp(noise, affectedqubits(op)), op]
 noisify(op::AbstractMeasurement, noise::AbstractNoise) = [NoiseOp(noise, affectedqubits(op)), op]
-noisify(op::Reset, noise::AbstractNoise) = [op, NoiseOp(noise, affectedqubits(op))]
-
+noisify(op::Reset, noise::AbstractNoise) = [op, NoiseOp(noise, affectedqubits(op))] # flipped because reset noise is applied after the qubit is reset
 
 noisify(op::AbstractNoiseOp, ::CircuitNoise) = [op]
 noisify(op::ClassicalXOR, ::CircuitNoise) = [op]
